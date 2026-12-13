@@ -1,0 +1,475 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Primitive Helpers
+    // =========================================================================
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isVerifiedUser() && request.auth.uid == uid;
+    }
+
+    function isPrimaryConfigAdmin() {
+      return isVerifiedUser() &&
+        exists(/databases/$(database)/documents/school_config/hsvr) &&
+        'primaryAdminUid' in get(/databases/$(database)/documents/school_config/hsvr).data &&
+        get(/databases/$(database)/documents/school_config/hsvr).data.primaryAdminUid == request.auth.uid;
+    }
+
+    function isConfiguredAdminEmail() {
+      return isVerifiedUser() &&
+        exists(/databases/$(database)/documents/school_config/hsvr) &&
+        'adminEmails' in get(/databases/$(database)/documents/school_config/hsvr).data &&
+        get(/databases/$(database)/documents/school_config/hsvr).data.adminEmails is list &&
+        request.auth.token.email in get(/databases/$(database)/documents/school_config/hsvr).data.adminEmails;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        isPrimaryConfigAdmin() ||
+        isConfiguredAdminEmail()
+      );
+    }
+
+    function canBootstrapFirstAdmin() {
+      return isVerifiedUser() && (
+        !exists(/databases/$(database)/documents/school_config/hsvr) ||
+        !('primaryAdminUid' in get(/databases/$(database)/documents/school_config/hsvr).data) ||
+        get(/databases/$(database)/documents/school_config/hsvr).data.primaryAdminUid == ''
+      );
+    }
+
+    // Teacher link sessions without email use a constrained 'teacher_*' actor ID;
+    // signed-in users must always match their authenticated Firebase UID.
+    function isValidActorUid(uid) {
+      return (isVerifiedUser() && uid == request.auth.uid) ||
+        (request.auth == null && uid is string && uid.size() >= 10 && uid.size() <= 64 && uid.matches('^teacher_[a-zA-Z0-9_\\-]+$'));
+    }
+
+    function isConfigLocked(cfg) {
+      return ('scoreEntryLocked' in cfg && cfg.scoreEntryLocked == true) || (
+        'scoreEntryAutoLockEnabled' in cfg &&
+        cfg.scoreEntryAutoLockEnabled == true &&
+        'scoreEntryDeadlineTimestamp' in cfg &&
+        cfg.scoreEntryDeadlineTimestamp is timestamp &&
+        request.time >= cfg.scoreEntryDeadlineTimestamp
+      );
+    }
+
+    function isScoreEntryOpen() {
+      return !exists(/databases/$(database)/documents/school_config/hsvr) ||
+        !isConfigLocked(get(/databases/$(database)/documents/school_config/hsvr).data);
+    }
+
+    // =========================================================================
+    // Entity Validation Blueprints (synchronized with firebase-blueprint.json)
+    // =========================================================================
+    function isValidSubjectId(subjectId) {
+      return subjectId is string && subjectId.size() >= 3 && subjectId.size() <= 30 && subjectId in [
+        'dictation',
+        'essay',
+        'reading_speed',
+        'khmer',
+        'math',
+        'physics',
+        'chemistry',
+        'biology',
+        'history',
+        'ict',
+        'morality',
+        'earth_science',
+        'geography',
+        'home_economics',
+        'physical_education',
+        'chinese_skills',
+        'economics',
+        'art',
+        'agriculture',
+        'foreign_language'
+      ];
+    }
+
+    function isValidGrade(grade) {
+      return grade is string && grade.size() >= 1 && grade.size() <= 40 && grade in [
+        '7',
+        '8',
+        '9',
+        '10',
+        '11 វិទ្យាសាស្ត្រ',
+        '11 វិទ្យាសាស្ត្រសង្គម',
+        '12 វិទ្យាសាស្ត្រ',
+        '12 វិទ្យាសាស្ត្រសង្គម'
+      ];
+    }
+
+    function isValidGender(gender) {
+      return gender is string && gender.size() >= 1 && gender.size() <= 16 && gender in ['ប្រុស', 'ស្រី'];
+    }
+
+    function isValidSection(section) {
+      return section is string && section.size() >= 1 && section.size() <= 10 && section.matches('^[^/\\s]{1,10}$');
+    }
+
+    function isValidTerm(term) {
+      return term is string && term.size() >= 3 && term.size() <= 20 && term.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'role', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'email', 'role', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.role is string && data.role.size() >= 5 && data.role.size() <= 10 && data.role in ['teacher', 'admin'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['schoolId', 'uid', 'displayName', 'addedByUid', 'createdAt']) &&
+        data.keys().hasOnly(['schoolId', 'uid', 'displayName', 'addedByUid', 'createdAt']) &&
+        data.schoolId is string && data.schoolId.size() == 4 && data.schoolId == 'hsvr' &&
+        isValidId(data.uid) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        isValidId(data.addedByUid) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidStudent(data) {
+      return data.keys().hasAll([
+          'schoolId', 'studentCode', 'fullName', 'gender', 'dob',
+          'grade', 'section', 'createdByUid', 'createdByName', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'schoolId', 'studentCode', 'fullName', 'gender', 'dob',
+          'grade', 'section', 'createdByUid', 'createdByName', 'createdAt', 'updatedAt'
+        ]) &&
+        data.schoolId is string && data.schoolId.size() == 4 && data.schoolId == 'hsvr' &&
+        data.studentCode is string && data.studentCode.size() <= 32 &&
+        data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120 &&
+        isValidGender(data.gender) &&
+        data.dob is string && data.dob.size() <= 20 &&
+        isValidGrade(data.grade) &&
+        isValidSection(data.section) &&
+        isValidId(data.createdByUid) &&
+        data.createdByName is string && data.createdByName.size() <= 100 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidScoreValue(val) {
+      return val == null || ((val is int || val is float) && val >= 0 && val <= 200);
+    }
+
+    function isValidScore(data) {
+      return data.keys().hasAll([
+          'schoolId', 'studentId', 'subjectId', 'term', 'score', 'maxScore',
+          'note', 'createdByUid', 'updatedByUid', 'updatedByName', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'schoolId', 'studentId', 'subjectId', 'term', 'score', 'maxScore',
+          'note', 'createdByUid', 'updatedByUid', 'updatedByName', 'createdAt', 'updatedAt'
+        ]) &&
+        data.schoolId is string && data.schoolId.size() == 4 && data.schoolId == 'hsvr' &&
+        isValidId(data.studentId) &&
+        isValidSubjectId(data.subjectId) &&
+        isValidTerm(data.term) &&
+        isValidScoreValue(data.score) &&
+        (data.maxScore is int || data.maxScore is float) && data.maxScore > 0 && data.maxScore <= 200 &&
+        (data.score == null || data.score <= data.maxScore) &&
+        data.note is string && data.note.size() <= 200 &&
+        isValidId(data.createdByUid) &&
+        isValidId(data.updatedByUid) &&
+        data.updatedByName is string && data.updatedByName.size() <= 100 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSchoolConfig(data) {
+      return data.keys().hasAll([
+          'schoolId', 'academicYear', 'activeTerm',
+          'spreadsheetId', 'spreadsheetTitle', 'spreadsheetUrl',
+          'lastSyncedAt', 'lastSyncedBy', 'updatedByUid', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'schoolId', 'schoolName', 'schoolSubtitle', 'schoolLocation',
+          'primaryAdminUid', 'adminEmails',
+          'academicYear', 'activeTerm',
+          'spreadsheetId', 'spreadsheetTitle', 'spreadsheetUrl',
+          'sheetSyncMode', 'termSheetTabMap',
+          'liveSyncEnabled', 'liveWebhookUrl', 'disabledSubjectsByGrade',
+          'scoreEntryLocked', 'scoreEntryAutoLockEnabled', 'scoreEntryDeadlineAt', 'scoreEntryDeadlineTimestamp',
+          'telegramAutoEnabled', 'telegramScheduleTime', 'telegramReportTerm',
+          'telegramLastSentDate', 'telegramLastSentAt', 'telegramLastStatus',
+          'autoSyncTeacherLink', 'teacherPortalNotice', 'portalRevision', 'portalUpdatedAt',
+          'lastSyncedAt', 'lastSyncedBy', 'updatedByUid', 'updatedAt'
+        ]) &&
+        data.schoolId is string && data.schoolId.size() == 4 && data.schoolId == 'hsvr' &&
+        (!('schoolName' in data) || (data.schoolName is string && data.schoolName.size() <= 140)) &&
+        (!('schoolSubtitle' in data) || (data.schoolSubtitle is string && data.schoolSubtitle.size() <= 200)) &&
+        (!('schoolLocation' in data) || (data.schoolLocation is string && data.schoolLocation.size() <= 200)) &&
+        (!('primaryAdminUid' in data) || data.primaryAdminUid == '' || isValidId(data.primaryAdminUid)) &&
+        (!('adminEmails' in data) || (data.adminEmails is list && data.adminEmails.size() <= 20)) &&
+        data.academicYear is string && data.academicYear.size() >= 4 && data.academicYear.size() <= 20 &&
+        isValidTerm(data.activeTerm) &&
+        data.spreadsheetId is string && data.spreadsheetId.size() <= 120 &&
+        data.spreadsheetTitle is string && data.spreadsheetTitle.size() <= 200 &&
+        data.spreadsheetUrl is string && data.spreadsheetUrl.size() <= 300 &&
+        (!('sheetSyncMode' in data) || (data.sheetSyncMode is string && data.sheetSyncMode.size() <= 20 && data.sheetSyncMode in ['grade_tabs', 'month_tabs'])) &&
+        (!('termSheetTabMap' in data) || (data.termSheetTabMap is map && data.termSheetTabMap.size() <= 24)) &&
+        (!('liveSyncEnabled' in data) || data.liveSyncEnabled is bool) &&
+        (!('liveWebhookUrl' in data) || (
+          data.liveWebhookUrl is string &&
+          data.liveWebhookUrl.size() <= 500 &&
+          (data.liveWebhookUrl == '' || data.liveWebhookUrl.matches('^https://script\\.google\\.com/macros/.*'))
+        )) &&
+        (!('disabledSubjectsByGrade' in data) || (
+          data.disabledSubjectsByGrade is map &&
+          data.disabledSubjectsByGrade.size() <= 16
+        )) &&
+        (!('scoreEntryLocked' in data) || data.scoreEntryLocked is bool) &&
+        (!('scoreEntryAutoLockEnabled' in data) || data.scoreEntryAutoLockEnabled is bool) &&
+        (!('scoreEntryDeadlineAt' in data) || (data.scoreEntryDeadlineAt is string && data.scoreEntryDeadlineAt.size() <= 64)) &&
+        (!('scoreEntryDeadlineTimestamp' in data) || data.scoreEntryDeadlineTimestamp == null || data.scoreEntryDeadlineTimestamp is timestamp) &&
+        (!('telegramAutoEnabled' in data) || data.telegramAutoEnabled is bool) &&
+        (!('telegramScheduleTime' in data) || (
+          data.telegramScheduleTime is string &&
+          data.telegramScheduleTime.size() <= 10 &&
+          (data.telegramScheduleTime == '' || data.telegramScheduleTime.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$'))
+        )) &&
+        (!('telegramReportTerm' in data) || isValidTerm(data.telegramReportTerm)) &&
+        (!('telegramLastSentDate' in data) || (data.telegramLastSentDate is string && data.telegramLastSentDate.size() <= 16)) &&
+        (!('telegramLastSentAt' in data) || (data.telegramLastSentAt is string && data.telegramLastSentAt.size() <= 64)) &&
+        (!('telegramLastStatus' in data) || (data.telegramLastStatus is string && data.telegramLastStatus.size() <= 200)) &&
+        (!('autoSyncTeacherLink' in data) || data.autoSyncTeacherLink is bool) &&
+        (!('teacherPortalNotice' in data) || (data.teacherPortalNotice is string && data.teacherPortalNotice.size() <= 280)) &&
+        (!('portalRevision' in data) || (data.portalRevision is int && data.portalRevision >= 0 && data.portalRevision <= 1000000000)) &&
+        (!('portalUpdatedAt' in data) || (data.portalUpdatedAt is string && data.portalUpdatedAt.size() <= 64)) &&
+        data.lastSyncedAt is string && data.lastSyncedAt.size() <= 64 &&
+        data.lastSyncedBy is string && data.lastSyncedBy.size() <= 100 &&
+        isValidId(data.updatedByUid) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTeacherAssignment(data) {
+      return data.keys().hasAll([
+          'schoolId', 'grade', 'section', 'subjectId', 'teacherName',
+          'createdByUid', 'updatedByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'schoolId', 'grade', 'section', 'subjectId', 'teacherName',
+          'createdByUid', 'updatedByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.schoolId is string && data.schoolId.size() == 4 && data.schoolId == 'hsvr' &&
+        isValidGrade(data.grade) &&
+        isValidSection(data.section) &&
+        isValidSubjectId(data.subjectId) &&
+        data.teacherName is string && data.teacherName.size() <= 100 &&
+        isValidId(data.createdByUid) &&
+        isValidId(data.updatedByUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // =========================================================================
+    // Collection Rules
+    // =========================================================================
+
+    // 1. Private User Profiles (PII Isolated — strictly authenticated only)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if false;
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().email == request.auth.token.email &&
+        incoming().role == 'teacher' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'updatedAt'])) ||
+          (isOwner(userId) &&
+            incoming().role == existing().role &&
+            incoming().email == existing().email &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']))
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // 2. Trusted School Administrators (strictly authenticated only)
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow list: if isAdmin() && existing().schoolId == 'hsvr';
+      allow create: if isVerifiedUser() &&
+        isValidId(adminUid) &&
+        isValidAdminRecord(incoming()) &&
+        incoming().uid == adminUid &&
+        incoming().addedByUid == request.auth.uid &&
+        incoming().createdAt == request.time && (
+          isAdmin() ||
+          (adminUid == request.auth.uid && canBootstrapFirstAdmin())
+        );
+      allow update: if false;
+      allow delete: if isValidId(adminUid) && isAdmin();
+    }
+
+    // 3. School Student Roster (readable & addable via teacher link without email; edit/delete admin-only)
+    match /students/{studentId} {
+      allow get: if isValidId(studentId) && existing().schoolId == 'hsvr';
+      allow list: if existing().schoolId == 'hsvr';
+      allow create: if isValidId(studentId) &&
+        isValidStudent(incoming()) &&
+        isValidActorUid(incoming().createdByUid) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(studentId) &&
+        isValidStudent(incoming()) &&
+        incoming().schoolId == existing().schoolId &&
+        incoming().createdByUid == existing().createdByUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'studentCode', 'fullName', 'gender', 'dob', 'grade', 'section', 'updatedAt'
+          ])
+        );
+      allow delete: if isValidId(studentId) && isAdmin();
+    }
+
+    // 4. Subject Scores (Keyed deterministically by term__subjectId__studentId; locked automatically when deadline/lock is active)
+    match /scores/{scoreId} {
+      allow get: if isValidId(scoreId) && existing().schoolId == 'hsvr';
+      allow list: if existing().schoolId == 'hsvr';
+      allow create: if isValidId(scoreId) &&
+        isValidScore(incoming()) &&
+        scoreId == incoming().term + '__' + incoming().subjectId + '__' + incoming().studentId &&
+        isValidActorUid(incoming().createdByUid) &&
+        incoming().updatedByUid == incoming().createdByUid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/students/$(incoming().studentId)) &&
+        isScoreEntryOpen();
+      allow update: if isValidId(scoreId) &&
+        isValidScore(incoming()) &&
+        incoming().schoolId == existing().schoolId &&
+        incoming().studentId == existing().studentId &&
+        incoming().subjectId == existing().subjectId &&
+        incoming().term == existing().term &&
+        incoming().createdByUid == existing().createdByUid &&
+        incoming().createdAt == existing().createdAt &&
+        isValidActorUid(incoming().updatedByUid) &&
+        incoming().updatedAt == request.time &&
+        isScoreEntryOpen() && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'score', 'maxScore', 'note', 'updatedByUid', 'updatedByName', 'updatedAt'
+          ])
+        );
+      allow delete: if isValidId(scoreId) && isAdmin();
+    }
+
+    // 5. School Configuration (non-PII school profile, sheet sync, lock schedule & Telegram schedule settings)
+    match /school_config/{configId} {
+      allow get: if isValidId(configId) && configId == 'hsvr';
+      allow list: if false;
+      allow create: if isVerifiedUser() &&
+        isValidId(configId) &&
+        configId == 'hsvr' &&
+        isValidSchoolConfig(incoming()) &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || canBootstrapFirstAdmin()
+        );
+      allow update: if isVerifiedUser() &&
+        isValidId(configId) &&
+        configId == 'hsvr' &&
+        isValidSchoolConfig(incoming()) &&
+        incoming().schoolId == existing().schoolId &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().updatedAt == request.time && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'schoolName', 'schoolSubtitle', 'schoolLocation',
+            'primaryAdminUid', 'adminEmails',
+            'academicYear', 'activeTerm', 'spreadsheetId', 'spreadsheetTitle',
+            'spreadsheetUrl', 'sheetSyncMode', 'termSheetTabMap',
+            'liveSyncEnabled', 'liveWebhookUrl', 'disabledSubjectsByGrade',
+            'scoreEntryLocked', 'scoreEntryAutoLockEnabled', 'scoreEntryDeadlineAt', 'scoreEntryDeadlineTimestamp',
+            'telegramAutoEnabled', 'telegramScheduleTime', 'telegramReportTerm',
+            'telegramLastSentDate', 'telegramLastSentAt', 'telegramLastStatus',
+            'autoSyncTeacherLink', 'teacherPortalNotice', 'portalRevision', 'portalUpdatedAt',
+            'lastSyncedAt', 'lastSyncedBy', 'updatedByUid', 'updatedAt'
+          ])) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'schoolName', 'schoolSubtitle', 'schoolLocation',
+            'academicYear', 'activeTerm',
+            'spreadsheetId', 'spreadsheetTitle', 'spreadsheetUrl',
+            'sheetSyncMode', 'termSheetTabMap',
+            'lastSyncedAt', 'lastSyncedBy', 'updatedByUid', 'updatedAt'
+          ])
+        );
+      allow delete: if false;
+    }
+
+    // 6. Subject Teacher Assignments per Class (readable & editable via teacher link without email; delete admin-only)
+    match /teacher_assignments/{assignmentId} {
+      allow get: if isValidId(assignmentId) && existing().schoolId == 'hsvr';
+      allow list: if existing().schoolId == 'hsvr';
+      allow create: if isValidId(assignmentId) &&
+        isValidTeacherAssignment(incoming()) &&
+        isValidActorUid(incoming().createdByUid) &&
+        incoming().updatedByUid == incoming().createdByUid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(assignmentId) &&
+        isValidTeacherAssignment(incoming()) &&
+        incoming().schoolId == existing().schoolId &&
+        incoming().grade == existing().grade &&
+        incoming().section == existing().section &&
+        incoming().subjectId == existing().subjectId &&
+        incoming().createdByUid == existing().createdByUid &&
+        incoming().createdAt == existing().createdAt &&
+        isValidActorUid(incoming().updatedByUid) &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'teacherName', 'updatedByUid', 'updatedAt'
+          ])
+        );
+      allow delete: if isValidId(assignmentId) && isAdmin();
+    }
+  }
+}

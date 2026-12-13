@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="km">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="theme-color" content="#102454" />
+    <script>
+      (function () {
+        function isExtensionErrorEvent(event) {
+          if (!event) return false;
+          var src = event.filename ? String(event.filename) : '';
+          var msg = event.message ? String(event.message) : '';
+          var stack = event.error && event.error.stack ? String(event.error.stack) : '';
+          return (
+            src.indexOf('chrome-extension://') === 0 ||
+            src.indexOf('moz-extension://') === 0 ||
+            src.indexOf('safari-extension://') === 0 ||
+            stack.indexOf('chrome-extension://') !== -1 ||
+            stack.indexOf('moz-extension://') !== -1 ||
+            stack.indexOf('safari-extension://') !== -1 ||
+            (msg.indexOf('Cannot set property fetch') !== -1 &&
+              (src.indexOf('extension://') !== -1 || stack.indexOf('extension://') !== -1))
+          );
+        }
+
+        window.addEventListener(
+          'error',
+          function (event) {
+            if (isExtensionErrorEvent(event)) {
+              event.preventDefault();
+              event.stopImmediatePropagation();
+            }
+          },
+          true
+        );
+
+        window.addEventListener(
+          'unhandledrejection',
+          function (event) {
+            var reason = event && event.reason;
+            var stack = reason && reason.stack ? String(reason.stack) : String(reason || '');
+            if (
+              stack.indexOf('chrome-extension://') !== -1 ||
+              stack.indexOf('moz-extension://') !== -1 ||
+              stack.indexOf('safari-extension://') !== -1
+            ) {
+              event.preventDefault();
+              event.stopImmediatePropagation();
+            }
+          },
+          true
+        );
+
+        try {
+          var targets = [
+            window,
+            typeof globalThis !== 'undefined' ? globalThis : null,
+            typeof self !== 'undefined' ? self : null,
+            Object.getPrototypeOf(window),
+            typeof Window !== 'undefined' ? Window.prototype : null,
+          ];
+          for (var i = 0; i < targets.length; i++) {
+            var target = targets[i];
+            if (!target) continue;
+            var desc = Object.getOwnPropertyDescriptor(target, 'fetch');
+            if (desc && desc.get && !desc.set && desc.configurable) {
+              (function (tgt, origDesc) {
+                var overrideFetch;
+                Object.defineProperty(tgt, 'fetch', {
+                  get: function () {
+                    return overrideFetch !== undefined ? overrideFetch : origDesc.get.call(this);
+                  },
+                  set: function (val) {
+                    overrideFetch = val;
+                  },
+                  configurable: true,
+                  enumerable: origDesc.enumerable,
+                });
+              })(target, desc);
+            }
+          }
+          var ownWinDesc = Object.getOwnPropertyDescriptor(window, 'fetch');
+          if (!ownWinDesc && typeof window.fetch === 'function') {
+            var nativeFetch = window.fetch;
+            var winFetchOverride;
+            Object.defineProperty(window, 'fetch', {
+              get: function () {
+                return winFetchOverride !== undefined ? winFetchOverride : nativeFetch;
+              },
+              set: function (val) {
+                winFetchOverride = val;
+              },
+              configurable: true,
+              enumerable: true,
+            });
+          }
+        } catch (_) {}
+      })();
+    </script>
+    <title>ប្រព័ន្ធស្រង់ពិន្ទុសាលារៀន — គ្រប់គ្រងពិន្ទុ និង Google Sheets</title>
+    <meta
+      name="description"
+      content="កម្មវិធីសម្រាប់គ្រូមុខវិជ្ជាស្រង់ពិន្ទុសិស្សតាមមុខវិជ្ជា និងរដ្ឋបាលសាលារៀន ពិនិត្យរបាយការណ៍បំពេញពិន្ទុ ភ្ជាប់ Google Sheets និងគ្រប់គ្រងបញ្ជីឈ្មោះសិស្ស។"
+    />
+    <meta property="og:title" content="ប្រព័ន្ធស្រង់ពិន្ទុសាលារៀន — គ្រប់គ្រងពិន្ទុ និង Google Sheets" />
+    <meta
+      property="og:description"
+      content="កម្មវិធីសម្រាប់គ្រូមុខវិជ្ជាស្រង់ពិន្ទុសិស្សតាមមុខវិជ្ជា និងរដ្ឋបាលសាលារៀន ពិនិត្យរបាយការណ៍បំពេញពិន្ទុ ភ្ជាប់ Google Sheets និងគ្រប់គ្រងបញ្ជីឈ្មោះសិស្ស។"
+    />
+    <link rel="icon" type="image/jpeg" href="/school-og.jpg" />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="/school-og.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="/school-og.jpg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Kantumruy+Pro:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&family=Siemreap&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body class="bg-[#F4F6FA] text-[#0F172A] antialiased selection:bg-[#142B63]/15 selection:text-[#142B63]">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,512 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile isolated by UID for PII protection.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "role": {
+          "type": "string",
+          "enum": ["teacher", "admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "role", "createdAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted administrator membership document keyed by user UID.",
+      "type": "object",
+      "properties": {
+        "schoolId": {
+          "type": "string",
+          "enum": ["hsvr"]
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "addedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["schoolId", "uid", "displayName", "addedByUid", "createdAt"]
+    },
+    "Student": {
+      "title": "Student",
+      "description": "Enrolled student in the configured school.",
+      "type": "object",
+      "properties": {
+        "schoolId": {
+          "type": "string",
+          "enum": ["hsvr"]
+        },
+        "studentCode": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "gender": {
+          "type": "string",
+          "enum": ["ប្រុស", "ស្រី"]
+        },
+        "dob": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "grade": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "enum": [
+            "7",
+            "8",
+            "9",
+            "10",
+            "11 វិទ្យាសាស្ត្រ",
+            "11 វិទ្យាសាស្ត្រសង្គម",
+            "12 វិទ្យាសាស្ត្រ",
+            "12 វិទ្យាសាស្ត្រសង្គម"
+          ]
+        },
+        "section": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 10,
+          "pattern": "^[^/\\s]{1,10}$"
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdByName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "schoolId",
+        "studentCode",
+        "fullName",
+        "gender",
+        "dob",
+        "grade",
+        "section",
+        "createdByUid",
+        "createdByName",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Score": {
+      "title": "Score",
+      "description": "Subject score entry for a student within a grading term.",
+      "type": "object",
+      "properties": {
+        "schoolId": {
+          "type": "string",
+          "enum": ["hsvr"]
+        },
+        "studentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "subjectId": {
+          "type": "string",
+          "enum": [
+            "dictation",
+            "essay",
+            "reading_speed",
+            "khmer",
+            "math",
+            "physics",
+            "chemistry",
+            "biology",
+            "history",
+            "ict",
+            "morality",
+            "earth_science",
+            "geography",
+            "home_economics",
+            "physical_education",
+            "chinese_skills",
+            "economics",
+            "art",
+            "agriculture",
+            "foreign_language"
+          ]
+        },
+        "term": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 20,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "score": {
+          "type": "number"
+        },
+        "maxScore": {
+          "type": "number"
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedByName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "schoolId",
+        "studentId",
+        "subjectId",
+        "term",
+        "score",
+        "maxScore",
+        "note",
+        "createdByUid",
+        "updatedByUid",
+        "updatedByName",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SchoolConfig": {
+      "title": "SchoolConfig",
+      "description": "School-wide academic year, active grading period, and linked Google Sheets storage settings.",
+      "type": "object",
+      "properties": {
+        "schoolId": {
+          "type": "string",
+          "enum": ["hsvr"]
+        },
+        "schoolName": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "schoolSubtitle": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "schoolLocation": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "primaryAdminUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "adminEmails": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 160
+          }
+        },
+        "academicYear": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20
+        },
+        "activeTerm": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 20,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "spreadsheetId": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "spreadsheetTitle": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "spreadsheetUrl": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "sheetSyncMode": {
+          "type": "string",
+          "enum": ["grade_tabs", "month_tabs"]
+        },
+        "termSheetTabMap": {
+          "type": "object",
+          "description": "Map of grading term IDs to existing Google Sheet tab names."
+        },
+        "liveSyncEnabled": {
+          "type": "boolean"
+        },
+        "liveWebhookUrl": {
+          "type": "string",
+          "maxLength": 500,
+          "pattern": "^$|^https://script\\.google\\.com/macros/.*"
+        },
+        "disabledSubjectsByGrade": {
+          "type": "object",
+          "description": "Map of grade level to list of disabled subject IDs that have no teaching hours."
+        },
+        "scoreEntryLocked": {
+          "type": "boolean",
+          "description": "Whether score entry is manually or automatically closed until reopened by an admin."
+        },
+        "scoreEntryAutoLockEnabled": {
+          "type": "boolean",
+          "description": "Whether scheduled auto-lock for score entry is enabled."
+        },
+        "scoreEntryDeadlineAt": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "ISO timestamp string for the scheduled score entry closing deadline."
+        },
+        "scoreEntryDeadlineTimestamp": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-validated Firestore timestamp when score entry closes automatically."
+        },
+        "telegramAutoEnabled": {
+          "type": "boolean",
+          "description": "Whether automatic Telegram incomplete-class reporting is enabled."
+        },
+        "telegramScheduleTime": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^$|^([01][0-9]|2[0-3]):[0-5][0-9]$",
+          "description": "Daily scheduled send time in HH:mm (Asia/Phnom_Penh)."
+        },
+        "telegramReportTerm": {
+          "type": "string",
+          "maxLength": 20,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Target grading term ID or 'active' for Telegram reports."
+        },
+        "telegramLastSentDate": {
+          "type": "string",
+          "maxLength": 16,
+          "description": "Last YYYY-MM-DD (Asia/Phnom_Penh) date when the scheduled report was sent."
+        },
+        "telegramLastSentAt": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "ISO timestamp of the most recent Telegram report dispatch."
+        },
+        "telegramLastStatus": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Short delivery status summary for the most recent Telegram dispatch."
+        },
+        "autoSyncTeacherLink": {
+          "type": "boolean",
+          "description": "Whether shared teacher links automatically switch to the school's activeTerm and latest updates."
+        },
+        "teacherPortalNotice": {
+          "type": "string",
+          "maxLength": 280,
+          "description": "Live announcement displayed to teachers opening any shared teacher portal link."
+        },
+        "portalRevision": {
+          "type": "integer",
+          "description": "Monotonic revision counter incremented when admin pushes live teacher portal updates."
+        },
+        "portalUpdatedAt": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "ISO timestamp of the latest pushed teacher portal update."
+        },
+        "lastSyncedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "lastSyncedBy": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "schoolId",
+        "academicYear",
+        "activeTerm",
+        "spreadsheetId",
+        "spreadsheetTitle",
+        "spreadsheetUrl",
+        "lastSyncedAt",
+        "lastSyncedBy",
+        "updatedByUid",
+        "updatedAt"
+      ]
+    },
+    "TeacherAssignment": {
+      "title": "TeacherAssignment",
+      "description": "Assigned subject teacher for a specific grade, section, and subject.",
+      "type": "object",
+      "properties": {
+        "schoolId": {
+          "type": "string",
+          "enum": ["hsvr"]
+        },
+        "grade": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "section": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 10,
+          "pattern": "^[^/\\s]{1,10}$"
+        },
+        "subjectId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 30
+        },
+        "teacherName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "schoolId",
+        "grade",
+        "section",
+        "subjectId",
+        "teacherName",
+        "createdByUid",
+        "updatedByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profiles isolated to the owner or school admins."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "School administrators allowed to manage student rosters, delete records, and configure terms."
+    },
+    "/students/{studentId}": {
+      "schema": { "$ref": "#/entities/Student" },
+      "description": "Student roster for the configured school."
+    },
+    "/scores/{scoreId}": {
+      "schema": { "$ref": "#/entities/Score" },
+      "description": "Subject scores keyed deterministically by term__subjectId__studentId."
+    },
+    "/school_config/{configId}": {
+      "schema": { "$ref": "#/entities/SchoolConfig" },
+      "description": "Academic year and active grading term settings for the school."
+    },
+    "/teacher_assignments/{assignmentId}": {
+      "schema": { "$ref": "#/entities/TeacherAssignment" },
+      "description": "Subject teacher assignments per class (grade, section, subject)."
+    }
+  }
+}

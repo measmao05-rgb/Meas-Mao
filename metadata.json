@@ -1,0 +1,8 @@
+{
+  "name": "Remix Remix ប្រព័ន្ធស្រង់ពិន្ទុ វិទ្យាល័យ ហ៊ុន សែន វាលរេញ",
+  "description": "កម្មវិធីសម្រាប់គ្រូមុខវិជ្ជាស្រង់ពិន្ទុសិស្សតាមមុខវិជ្ជា និងរដ្ឋបាលវិទ្យាល័យ ហ៊ុន សែន វាលរេញ ពិនិត្យរបាយការណ៍បំពេញពិន្ទុ និងគ្រប់គ្រងបញ្ជីឈ្មោះសិស្សជា Excel។",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
